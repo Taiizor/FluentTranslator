@@ -70,5 +70,17 @@
   "listenTranslationButton": {
     "message": "Luister naar vertaling",
     "description": "Listen to translation button tooltip"
+  },
+  "contextMenuTranslate": {
+    "message": "Selectie vertalen",
+    "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Deze pagina vertalen",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Origineel tonen",
+    "description": "Button that restores the original page"
   }
 }

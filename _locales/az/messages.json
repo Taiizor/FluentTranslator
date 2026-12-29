@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "Seçilmiş Mətni Tərcümə Et",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Bu Səhifəni Tərcümə Et",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Orijinalı göstər",
+    "description": "Button that restores the original page"
   }
 }

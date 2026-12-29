@@ -70,5 +70,17 @@
   "listenTranslationButton": {
     "message": "ฟังคำแปล",
     "description": "Listen to translation button tooltip"
+  },
+  "contextMenuTranslate": {
+    "message": "แปลข้อความที่เลือก",
+    "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "แปลหน้านี้",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "แสดงต้นฉบับ",
+    "description": "Button that restores the original page"
   }
 }

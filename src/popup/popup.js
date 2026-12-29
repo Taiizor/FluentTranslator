@@ -26,6 +26,14 @@ function localizeHtmlPage() {
             }
         }
     });
+
+    document.querySelectorAll('[data-i18n-title]').forEach(element => {
+        const message = chrome.i18n.getMessage(element.getAttribute('data-i18n-title'));
+        if (message) {
+            element.title = message;
+            element.setAttribute('aria-label', message);
+        }
+    });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -40,6 +48,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const targetLanguage = document.getElementById('targetLanguage');
     const swapLanguages = document.getElementById('swapLanguages');
     const themeSwitch = document.getElementById('theme-switch');
+    const listenSourceBtn = document.getElementById('listenSourceBtn');
+    const listenTranslationBtn = document.getElementById('listenTranslationBtn');
+    const defaultLanguage = resolveLanguageCode(chrome.i18n.getUILanguage()) || 'en';
 
     sourceText.focus();
 
@@ -103,7 +114,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Populate language dropdowns
     const populateLanguages = () => {
         const languages = getLanguages(); // from languages.js
-        const browserLang = navigator.language.split('-')[0];
         
         // Sort languages alphabetically, but keep 'auto' at the top
         languages.sort((a, b) => {
@@ -127,30 +137,51 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Set default languages
         sourceLanguage.value = 'auto';
-        targetLanguage.value = browserLang;
+        targetLanguage.value = resolveLanguageCode(navigator.language) || defaultLanguage;
     };
 
     populateLanguages();
 
+    // Show the detected language next to auto detect, e.g. "Auto Detect (English)"
+    const autoOption = sourceLanguage.querySelector('option[value="auto"]');
+    const autoLabel = autoOption.text;
+    let detectedLanguage = null;
+
+    const setDetectedLanguage = (code) => {
+        detectedLanguage = code ? resolveLanguageCode(code) : null;
+        const option = Array.from(sourceLanguage.options).find(item => item.value === detectedLanguage);
+        autoOption.text = option ? `${autoLabel} (${option.text})` : autoLabel;
+    };
+
     // Translation function
+    let lastRequestId = 0;
     const translate = async () => {
         const text = sourceText.value;
         if (!text) return;
+
+        const requestId = ++lastRequestId;
+        const isAuto = sourceLanguage.value === 'auto';
+        speech.stop();
 
         translateBtn.disabled = true;
         translatedText.textContent = chrome.i18n.getMessage("translating");
 
         try {
-            const response = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + 
-                sourceLanguage.value + '&tl=' + targetLanguage.value + '&dt=t&q=' + encodeURIComponent(text));
-            
-            const data = await response.json();
-            const translatedContent = data[0].map(item => item[0]).join('');
-            translatedText.textContent = translatedContent;
+            const result = await requestTranslation(text, sourceLanguage.value, targetLanguage.value);
+            if (requestId !== lastRequestId) return; // A newer translation is on its way
+
+            translatedText.textContent = result.text;
+            if (isAuto && sourceText.value === text) {
+                setDetectedLanguage(result.sourceLang);
+            }
         } catch (error) {
+            if (requestId !== lastRequestId) return;
+            console.log('Translation error:', error);
             translatedText.textContent = chrome.i18n.getMessage("translationFailed");
         } finally {
-            translateBtn.disabled = false;
+            if (requestId === lastRequestId) {
+                translateBtn.disabled = false;
+            }
         }
     };
 
@@ -176,6 +207,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // The detected language only belongs to the text it was detected from
+    sourceText.addEventListener('input', () => setDetectedLanguage(null));
+
+    listenSourceBtn.addEventListener('click', () => {
+        const language = sourceLanguage.value === 'auto' ? detectedLanguage || defaultLanguage : sourceLanguage.value;
+        speech.toggle(listenSourceBtn, sourceText.value, language);
+    });
+
+    listenTranslationBtn.addEventListener('click', () => {
+        speech.toggle(listenTranslationBtn, translatedText.textContent, targetLanguage.value);
+    });
+
     copyBtn.addEventListener('click', () => {
         const text = translatedText.textContent;
         if (text) {
@@ -189,19 +232,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     swapLanguages.addEventListener('click', () => {
         if (translatedText.textContent !== chrome.i18n.getMessage("translating")) {
-            if (sourceLanguage.value === 'auto') {
-                sourceLanguage.value = targetLanguage.value;
-                targetLanguage.value = 'auto';
-            } else {
-                const temp = sourceLanguage.value;
-                sourceLanguage.value = targetLanguage.value;
-                targetLanguage.value = temp;
-            }
-
-            if (targetLanguage.value === 'auto')
-            {
-                targetLanguage.value = chrome.i18n.getUILanguage();
-            }
+            // With auto detect, swap with the detected language if there is one
+            const currentSource = sourceLanguage.value === 'auto' ? detectedLanguage : sourceLanguage.value;
+            sourceLanguage.value = targetLanguage.value;
+            targetLanguage.value = currentSource || defaultLanguage;
+            setDetectedLanguage(null);
+            speech.stop();
 
             const tempText = sourceText.value;
             sourceText.value = translatedText.textContent;

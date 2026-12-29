@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "Traduci selezione",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Traduci questa pagina",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Mostra originale",
+    "description": "Button that restores the original page"
   }
 }

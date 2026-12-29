@@ -70,5 +70,17 @@
   "listenTranslationButton": {
     "message": "Lyssna på översättning",
     "description": "Listen to translation button tooltip"
+  },
+  "contextMenuTranslate": {
+    "message": "Översätt markerad text",
+    "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Översätt den här sidan",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Visa original",
+    "description": "Button that restores the original page"
   }
 }

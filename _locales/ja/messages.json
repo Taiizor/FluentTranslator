@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "選択したテキストを翻訳",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "このページを翻訳",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "原文を表示",
+    "description": "Button that restores the original page"
   }
 }

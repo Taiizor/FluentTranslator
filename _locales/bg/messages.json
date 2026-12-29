@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "Преведи избрания текст",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Преведи тази страница",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Покажи оригинала",
+    "description": "Button that restores the original page"
   }
 }

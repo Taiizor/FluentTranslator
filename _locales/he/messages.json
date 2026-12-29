@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "תרגם בחירה",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "תרגם דף זה",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "הצג מקור",
+    "description": "Button that restores the original page"
   }
 }

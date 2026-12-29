@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "선택 텍스트 번역",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "이 페이지 번역",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "원문 보기",
+    "description": "Button that restores the original page"
   }
 }

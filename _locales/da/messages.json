@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "Oversæt markeret tekst",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Oversæt denne side",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Vis original",
+    "description": "Button that restores the original page"
   }
 }

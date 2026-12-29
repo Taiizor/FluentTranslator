@@ -70,5 +70,17 @@
   "listenTranslationButton": {
     "message": "Прослухати переклад",
     "description": "Listen to translation button tooltip"
+  },
+  "contextMenuTranslate": {
+    "message": "Перекласти виділений текст",
+    "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Перекласти цю сторінку",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Показати оригінал",
+    "description": "Button that restores the original page"
   }
 }

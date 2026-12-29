@@ -494,5 +494,13 @@
   "langZulu": {
     "message": "Zuluca",
     "description": "Zulu language name"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Bu Sayfayı Çevir",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Orijinali göster",
+    "description": "Button that restores the original page"
   }
 }

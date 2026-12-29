@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "Přeložit vybraný text",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Přeložit tuto stránku",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Zobrazit originál",
+    "description": "Button that restores the original page"
   }
 }

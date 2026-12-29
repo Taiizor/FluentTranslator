@@ -1,19 +1,29 @@
-// Create context menu item
+// Create context menu items
 chrome.runtime.onInstalled.addListener(() => {
-    chrome.contextMenus.create({
-        id: 'translate-selection',
-        title: chrome.i18n.getMessage('contextMenuTranslate'),
-        contexts: ['selection']
+    // Items can survive an update, and creating the same id twice fails
+    chrome.contextMenus.removeAll(() => {
+        chrome.contextMenus.create({
+            id: 'translate-selection',
+            title: chrome.i18n.getMessage('contextMenuTranslate'),
+            contexts: ['selection']
+        });
+        chrome.contextMenus.create({
+            id: 'translate-page',
+            title: chrome.i18n.getMessage('contextMenuTranslatePage'),
+            contexts: ['page']
+        });
     });
 });
 
 // Handle context menu click
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-    if (info.menuItemId === 'translate-selection' && tab && tab.id) {
+    const actions = { 'translate-selection': 'translate', 'translate-page': 'translatePage' };
+    const action = actions[info.menuItemId];
+    if (action && tab && tab.id) {
         try {
             const browserLang = chrome.i18n.getUILanguage();
             chrome.tabs.sendMessage(tab.id, {
-                action: 'translate',
+                action,
                 text: info.selectionText,
                 targetLang: browserLang
             }, (response) => {

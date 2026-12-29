@@ -70,5 +70,17 @@
   "listenTranslationButton": {
     "message": "Vypočuť preklad",
     "description": "Listen to translation button tooltip"
+  },
+  "contextMenuTranslate": {
+    "message": "Preložiť vybraný text",
+    "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Preložiť túto stránku",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Zobraziť originál",
+    "description": "Button that restores the original page"
   }
 }

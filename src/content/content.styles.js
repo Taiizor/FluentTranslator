@@ -1,9 +1,22 @@
+// Styles for the shadow root that holds everything the extension draws on a page
+const CONTENT_STYLES = `
+/* !important rules on :host win over any page rule that matches the host element */
+:host {
+    all: initial !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    z-index: 2147483647 !important;
+}
+
 #fluent-translator-popup {
     position: absolute;
-    z-index: 999999;
+    z-index: 2;
+    color: #000000;
     background-color: #ffffff;
     border-radius: 8px;
     box-shadow: 0 2px 20px rgba(0, 0, 0, 0.15);
+    width: max-content;
     min-width: 280px;
     max-width: 400px;
     padding: 10px;
@@ -21,11 +34,11 @@
 @keyframes fluent-translator-popup-show {
     from {
         opacity: 0;
-        transform: scale(0.98);
+        scale: 0.98;
     }
     to {
         opacity: 1;
-        transform: scale(1);
+        scale: 1;
     }
 }
 
@@ -113,6 +126,7 @@
 }
 
 .fluent-translator-action-btn {
+    box-sizing: content-box;
     width: 24px;
     height: 24px;
     padding: 5px;
@@ -152,6 +166,24 @@
     transition: all 0.2s ease;
 }
 
+.fluent-translator-action-btn .fluent-translator-stop-icon,
+.fluent-translator-action-btn .fluent-translator-check-icon,
+.fluent-translator-action-btn[aria-pressed="true"] .fluent-translator-play-icon,
+.fluent-translator-action-btn.fluent-translator-copied .fluent-translator-copy-icon {
+    display: none;
+}
+
+.fluent-translator-action-btn[aria-pressed="true"] .fluent-translator-stop-icon,
+.fluent-translator-action-btn.fluent-translator-copied .fluent-translator-check-icon {
+    display: block;
+}
+
+.fluent-translator-action-btn:focus-visible,
+.fluent-translator-page-restore:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 1px;
+}
+
 .fluent-translator-action-btn .fluent-translator-check-icon {
     color: #4CAF50;
     transform: scale(0.8);
@@ -163,7 +195,7 @@
 
 #fluent-translator-selection-icon {
     position: absolute;
-    z-index: 999998;
+    z-index: 1;
     background-color: #ffffff;
     border-radius: 6px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
@@ -206,80 +238,113 @@
     opacity: 1;
 }
 
-/* Light Theme */
-:root[data-theme="light"] #fluent-translator-popup {
+.fluent-translator-source-lang {
+    margin-right: 8px;
+}
+
+.fluent-translator-target-lang {
+    margin-left: 8px;
+}
+
+/* Page translation bar */
+#fluent-translator-page-bar {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+    padding: 6px 6px 6px 14px;
     background-color: #ffffff;
-    color: #000000;
-}
-
-:root[data-theme="light"] .fluent-translator-translator-header,
-:root[data-theme="light"] .fluent-translator-translator-result {
-    background: rgba(0, 0, 0, 0.02);
-}
-
-:root[data-theme="light"] .fluent-translator-source-text {
-    color: #666;
-}
-
-:root[data-theme="light"] .fluent-translator-translated-text {
-    color: #000;
-}
-
-:root[data-theme="light"] .fluent-translator-action-btn {
-    color: #666;
-}
-
-:root[data-theme="light"] .fluent-translator-action-btn:hover {
-    background-color: rgba(0, 0, 0, 0.06);
     color: #333;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: 8px;
+    box-shadow: 0 2px 20px rgba(0, 0, 0, 0.15);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.fluent-translator-page-restore {
+    padding: 5px 10px;
+    border: none;
+    border-radius: 6px;
+    background: #3b82f6;
+    color: #ffffff;
+    font: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.fluent-translator-page-restore:hover {
+    background: #2563eb;
+}
+
+/* Shown and hidden from content.js */
+#fluent-translator-popup[hidden],
+#fluent-translator-selection-icon[hidden],
+#fluent-translator-page-bar[hidden],
+.fluent-translator-page-restore[hidden] {
+    display: none;
 }
 
 /* Dark Theme */
-:root[data-theme="dark"] #fluent-translator-popup {
+:host([data-theme="dark"]) #fluent-translator-page-bar {
+    background-color: #202124;
+    color: #e8eaed;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+:host([data-theme="dark"]) #fluent-translator-popup {
     background-color: rgba(32, 33, 36, 0.95);
     color: #ffffff;
 }
 
-:root[data-theme="dark"] .fluent-translator-translator-header,
-:root[data-theme="dark"] .fluent-translator-translator-result {
+:host([data-theme="dark"]) .fluent-translator-translator-header,
+:host([data-theme="dark"]) .fluent-translator-translator-result {
     background: rgba(255, 255, 255, 0.05);
 }
 
-:root[data-theme="dark"] .fluent-translator-source-text {
+:host([data-theme="dark"]) .fluent-translator-source-text {
     color: #bbb;
 }
 
-:root[data-theme="dark"] .fluent-translator-translated-text {
+:host([data-theme="dark"]) .fluent-translator-translated-text {
     color: #fff;
 }
 
-:root[data-theme="dark"] .fluent-translator-action-btn {
+:host([data-theme="dark"]) .fluent-translator-action-btn {
     color: #bbb;
 }
 
-:root[data-theme="dark"] .fluent-translator-action-btn:hover {
+:host([data-theme="dark"]) .fluent-translator-action-btn:hover {
     background-color: rgba(255, 255, 255, 0.1);
     color: #fff;
 }
 
-:root[data-theme="dark"] #fluent-translator-selection-icon {
+:host([data-theme="dark"]) #fluent-translator-selection-icon {
     background-color: rgba(32, 33, 36, 0.95);
     border-color: rgba(255, 255, 255, 0.1);
 }
 
-:root[data-theme="dark"] #fluent-translator-selection-icon:hover {
+:host([data-theme="dark"]) #fluent-translator-selection-icon:hover {
     background-color: rgba(0, 0, 0, 0.06);
 }
 
-:root[data-theme="dark"] .fluent-translator-translator-actions {
+:host([data-theme="dark"]) .fluent-translator-translator-actions {
     background: rgba(32, 33, 36, 0.9);
 }
 
-:root[data-theme="dark"] .fluent-translator-translator-divider {
+:host([data-theme="dark"]) .fluent-translator-translator-divider {
     color: #bbb;
 }
 
-:root[data-theme="dark"] .fluent-translator-translator-divider svg {
+:host([data-theme="dark"]) .fluent-translator-translator-divider svg {
     background: #202124;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
+`;
