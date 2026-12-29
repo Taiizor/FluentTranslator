@@ -108,3 +108,16 @@ function getLanguages() {
         { code: 'zu', name: chrome.i18n.getMessage('langZulu') || 'Zulu' }
     ];
 }
+
+// Codes that browsers and Google spell differently from the language list
+const LANGUAGE_ALIASES = { iw: 'he', jw: 'jv', nb: 'no', nn: 'no', fil: 'tl' };
+
+// Map a browser or Google language code to one in the language list, or null if it is not listed
+function resolveLanguageCode(code) {
+    const lower = code.toLowerCase();
+    const base = lower.split(/[-_]/)[0];
+    if (base === 'zh') return /hant|tw|hk|mo/.test(lower) ? 'zh-TW' : 'zh-CN';
+
+    const resolved = LANGUAGE_ALIASES[base] || base;
+    return getLanguages().some(lang => lang.code === resolved) ? resolved : null;
+}

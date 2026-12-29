@@ -70,5 +70,17 @@
   "listenTranslationButton": {
     "message": "Ouvir tradução",
     "description": "Listen to translation button tooltip"
+  },
+  "contextMenuTranslate": {
+    "message": "Traduzir seleção",
+    "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Traduzir esta página",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Mostrar original",
+    "description": "Button that restores the original page"
   }
 }

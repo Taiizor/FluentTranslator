@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "Kijelölés fordítása",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Oldal fordítása",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Eredeti megjelenítése",
+    "description": "Button that restores the original page"
   }
 }

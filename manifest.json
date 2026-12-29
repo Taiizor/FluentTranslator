@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "default_locale": "en",
   "name": "__MSG_extName__",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "__MSG_extDesc__",
   "permissions": [
     "contextMenus",
@@ -38,10 +38,11 @@
     {
       "matches": ["<all_urls>"],
       "js": [
+        "src/utils/translate-api.js",
+        "src/utils/speech.js",
+        "src/content/content.styles.js",
+        "src/content/page-translator.js",
         "src/content/content.js"
-      ],
-      "css": [
-        "src/content/content.css"
       ]
     }
   ]

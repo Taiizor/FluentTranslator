@@ -39,7 +39,13 @@
             <div class="grid grid-cols-[1fr,auto,1fr] gap-4 h-[calc(100%-6rem)]">
                 <div class="input-section flex flex-col space-y-2">
                     <select id="sourceLanguage" class="w-full p-2 bg-gray-50/50 dark:bg-gray-700/50 border-2 border-gray-200 dark:border-gray-600 rounded-xl text-gray-700 dark:text-gray-200 focus:border-blue-500 dark:focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 dark:focus:ring-blue-400/20 transition-all duration-300"></select>
-                    <textarea id="sourceText" placeholder="Enter text to translate" class="flex-1 p-3 bg-gray-50/50 dark:bg-gray-700/50 border-2 border-gray-200 dark:border-gray-600 rounded-xl text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 focus:border-blue-500 dark:focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 dark:focus:ring-blue-400/20 resize-none transition-all duration-300"></textarea>
+                    <div class="relative flex flex-1">
+                        <textarea id="sourceText" placeholder="Enter text to translate" class="flex-1 min-w-0 p-3 pb-12 bg-gray-50/50 dark:bg-gray-700/50 border-2 border-gray-200 dark:border-gray-600 rounded-xl text-gray-700 dark:text-gray-200 placeholder-gray-400 dark:placeholder-gray-500 focus:border-blue-500 dark:focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 dark:focus:ring-blue-400/20 resize-none transition-all duration-300"></textarea>
+                        <button id="listenSourceBtn" type="button" class="listen-btn absolute right-3 bottom-3 p-1.5 rounded-lg text-gray-500 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-gray-200/60 dark:hover:bg-gray-600/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 transition-colors duration-300" data-i18n-title="listenSourceButton" title="Listen/stop source text" aria-label="Listen/stop source text" aria-pressed="false">
+                            <svg class="play-icon w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z"/></svg>
+                            <svg class="stop-icon w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M9,9H15V15H9"/></svg>
+                        </button>
+                    </div>
                 </div>
                 
                 <div class="flex flex-col justify-center">
@@ -52,7 +58,13 @@
                 
                 <div class="output-section flex flex-col space-y-2">
                     <select id="targetLanguage" class="w-full p-2 bg-gray-50/50 dark:bg-gray-700/50 border-2 border-gray-200 dark:border-gray-600 rounded-xl text-gray-700 dark:text-gray-200 focus:border-blue-500 dark:focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 dark:focus:ring-blue-400/20 transition-all duration-300"></select>
-                    <textarea id="translatedText" readonly class="flex-1 p-3 bg-gray-50/50 dark:bg-gray-700/50 border-2 border-gray-200 dark:border-gray-600 rounded-xl text-gray-700 dark:text-gray-200 resize-none transition-all duration-300 cursor-default focus:ring-2 focus:ring-blue-500/20 dark:focus:ring-blue-400/20"></textarea>
+                    <div class="relative flex flex-1">
+                        <textarea id="translatedText" readonly class="flex-1 min-w-0 p-3 pb-12 bg-gray-50/50 dark:bg-gray-700/50 border-2 border-gray-200 dark:border-gray-600 rounded-xl text-gray-700 dark:text-gray-200 resize-none transition-all duration-300 cursor-default focus:ring-2 focus:ring-blue-500/20 dark:focus:ring-blue-400/20"></textarea>
+                        <button id="listenTranslationBtn" type="button" class="listen-btn absolute right-3 bottom-3 p-1.5 rounded-lg text-gray-500 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-gray-200/60 dark:hover:bg-gray-600/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 transition-colors duration-300" data-i18n-title="listenTranslationButton" title="Listen/stop translation" aria-label="Listen/stop translation" aria-pressed="false">
+                            <svg class="play-icon w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z"/></svg>
+                            <svg class="stop-icon w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M9,9H15V15H9"/></svg>
+                        </button>
+                    </div>
                 </div>
             </div>
             
@@ -63,6 +75,8 @@
         </div>
     </div>
     <script src="../utils/languages.js"></script>
+    <script src="../utils/translate-api.js"></script>
+    <script src="../utils/speech.js"></script>
     <script src="popup.js"></script>
 </body>
 </html>

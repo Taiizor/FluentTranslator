@@ -70,5 +70,17 @@
   "listenTranslationButton": {
     "message": "Nghe bản dịch",
     "description": "Listen to translation button tooltip"
+  },
+  "contextMenuTranslate": {
+    "message": "Dịch văn bản đã chọn",
+    "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Dịch trang này",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Hiện bản gốc",
+    "description": "Button that restores the original page"
   }
 }

@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "Μετάφραση επιλεγμένου κειμένου",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Μετάφραση αυτής της σελίδας",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Εμφάνιση πρωτοτύπου",
+    "description": "Button that restores the original page"
   }
 }

@@ -196,6 +196,16 @@ textarea {
     scrollbar-color: rgb(96, 165, 250) rgba(31, 41, 55, 0.5);
 }
 
+/* Listen buttons show the stop icon while reading */
+.listen-btn .stop-icon,
+.listen-btn[aria-pressed="true"] .play-icon {
+    display: none;
+}
+
+.listen-btn[aria-pressed="true"] .stop-icon {
+    display: block;
+}
+
 /* Disable textarea resize */
 textarea {
     resize: none;

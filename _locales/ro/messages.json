@@ -70,5 +70,17 @@
   "listenTranslationButton": {
     "message": "Ascultați traducerea",
     "description": "Listen to translation button tooltip"
+  },
+  "contextMenuTranslate": {
+    "message": "Tradu selecția",
+    "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Tradu această pagină",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Afișează originalul",
+    "description": "Button that restores the original page"
   }
 }

@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "Prevedi odabrano",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Prevedi ovu stranicu",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Prikaži izvornik",
+    "description": "Button that restores the original page"
   }
 }

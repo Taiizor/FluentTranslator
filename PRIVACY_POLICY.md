@@ -11,6 +11,7 @@ Fluent Translator is designed with a strict no-data-collection policy:
 - We do not collect any personal information
 - We do not track user behavior or usage statistics
 - All translations are processed directly through Google Translate API without storing any data
+- Only text you select or type for translation is sent. When you choose "Translate This Page", the text of the whole page is sent
 
 ## Data Storage
 - No data is stored on any servers

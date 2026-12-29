@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "Terjemahkan Pilihan",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Terjemahkan Halaman Ini",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Tampilkan asli",
+    "description": "Button that restores the original page"
   }
 }

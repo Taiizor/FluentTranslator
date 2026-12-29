@@ -1,65 +1,107 @@
-// Create selection icon
-const createSelectionIcon = () => {
-    const icon = document.createElement('div');
-    icon.id = 'fluent-translator-selection-icon';
-    icon.innerHTML = `<div class="fluent-translator-translate-icon"></div>`;
-    icon.style.display = 'none';
-    document.body.appendChild(icon);
-    return icon;
+const getMessage = (key) => chrome.i18n.getMessage(key);
+const UI_LANGUAGE = chrome.i18n.getUILanguage();
+
+// Input types whose selection can be read. Password fields are left out on purpose.
+const TEXT_INPUT_TYPES = ['text', 'search', 'url', 'tel'];
+
+const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+
+const createIcon = (className, path) =>
+    `<svg class="${className}" width="16" height="16" viewBox="0 0 24 24"><path fill="currentColor" d="${path}"/></svg>`;
+
+const CLOSE_ICON = createIcon('', 'M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z');
+const COPY_ICONS = createIcon('fluent-translator-copy-icon', 'M16 1H4C2.9 1 2 1.9 2 3V17H4V3H16V1ZM19 5H8C6.9 5 6 5.9 6 7V21C6 22.1 6.9 23 8 23H19C20.1 23 21 22.1 21 21V7C21 5.9 20.1 5 19 5ZM19 21H8V7H19V21Z')
+    + createIcon('fluent-translator-check-icon', 'M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z');
+const LISTEN_ICONS = createIcon('fluent-translator-play-icon', 'M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z')
+    + createIcon('fluent-translator-stop-icon', 'M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M9,9H15V15H9');
+const ARROW_ICON = createIcon('', 'M9.6,13.5h2.1v-2H9.6v2m6.3-2h-2.1v2h2.1v-2m-6.3-2h2.1v-2H9.6v2m6.3-2h-2.1v2h2.1v-2M12,3A9,9,0,0,0,3,12a9,9,0,0,0,9,9,9,9,0,0,0,9-9A9,9,0,0,0,12,3Z');
+
+const createActionButton = (className, title, icons, attributes = '') =>
+    `<button type="button" class="fluent-translator-action-btn ${className}" title="${title}" aria-label="${title}"${attributes}>${icons}</button>`;
+
+// Everything is drawn inside a shadow root, so page styles and extension styles cannot affect each other
+const host = document.createElement('fluent-translator-root');
+const shadow = host.attachShadow({ mode: 'open' });
+shadow.innerHTML = `
+    <div id="fluent-translator-popup" hidden>
+        ${createActionButton('fluent-translator-close-btn', getMessage('closeButton'), CLOSE_ICON)}
+        <div class="fluent-translator-translator-content">
+            <div class="fluent-translator-translator-header">
+                <div class="fluent-translator-source-text"></div>
+                <div class="fluent-translator-translator-actions">
+                    ${createActionButton('copy-source', getMessage('copySourceButton'), COPY_ICONS)}
+                    ${createActionButton('listen-source', getMessage('listenSourceButton'), LISTEN_ICONS, ' aria-pressed="false"')}
+                </div>
+            </div>
+            <div class="fluent-translator-translator-divider">
+                <span class="fluent-translator-source-lang"></span>
+                <span class="fluent-translator-arrow">${ARROW_ICON}</span>
+                <span class="fluent-translator-target-lang"></span>
+            </div>
+            <div class="fluent-translator-translator-result">
+                <div class="fluent-translator-translated-text"></div>
+                <div class="fluent-translator-translator-actions">
+                    ${createActionButton('copy-translation', getMessage('copyTranslationButton'), COPY_ICONS)}
+                    ${createActionButton('listen-translation', getMessage('listenTranslationButton'), LISTEN_ICONS, ' aria-pressed="false"')}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="fluent-translator-selection-icon" hidden><div class="fluent-translator-translate-icon"></div></div>
+    <div id="fluent-translator-page-bar" hidden>
+        <span class="fluent-translator-page-status" role="status"></span>
+        <button type="button" class="fluent-translator-page-restore" hidden>${getMessage('showOriginal')}</button>
+        ${createActionButton('fluent-translator-page-close', getMessage('closeButton'), CLOSE_ICON)}
+    </div>
+`;
+
+const styleElement = document.createElement('style');
+styleElement.textContent = CONTENT_STYLES;
+shadow.prepend(styleElement);
+
+const popup = shadow.getElementById('fluent-translator-popup');
+const sourceText = popup.querySelector('.fluent-translator-source-text');
+const translatedText = popup.querySelector('.fluent-translator-translated-text');
+const sourceLangLabel = popup.querySelector('.fluent-translator-source-lang');
+const targetLangLabel = popup.querySelector('.fluent-translator-target-lang');
+const selectionIcon = shadow.getElementById('fluent-translator-selection-icon');
+const pageBar = shadow.getElementById('fluent-translator-page-bar');
+const pageStatus = pageBar.querySelector('.fluent-translator-page-status');
+const pageRestoreButton = pageBar.querySelector('.fluent-translator-page-restore');
+
+let lastSelection = null; // { text, rect }
+let detectedLanguage = null;
+let isTranslating = false;
+
+// The page stays untouched until there is something to show
+const mountHost = () => {
+    if (!host.isConnected) {
+        document.documentElement.appendChild(host);
+    }
 };
 
-// Position selection icon
-const positionSelectionIcon = (icon, selection) => {
-    const range = selection.getRangeAt(0);
-    const rect = range.getBoundingClientRect();
-    const scrollX = window.scrollX || window.pageXOffset;
-    const scrollY = window.scrollY || window.pageYOffset;
+// Place an element above or below a rect of the viewport, on the side with more room
+const showNear = (element, rect, gap) => {
+    mountHost();
 
-    // Make icon temporarily visible but hidden to calculate its dimensions
-    icon.style.visibility = 'hidden';
-    icon.style.display = 'block';
-    
-    // Get icon dimensions
-    const iconRect = icon.getBoundingClientRect();
-    const iconHeight = iconRect.height;
-    const iconWidth = iconRect.width;
-    
-    // Get viewport dimensions
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    
-    // Calculate initial center position
-    let centerX = rect.left + (rect.width / 2);
-    let posY = rect.top;
-    
-    // Adjust horizontal position if icon would overflow
-    if (centerX - (iconWidth / 2) < 0) {
-        centerX = iconWidth / 2;
-    } else if (centerX + (iconWidth / 2) > viewportWidth) {
-        centerX = viewportWidth - (iconWidth / 2);
-    }
-    
-    // Determine whether to show icon above or below selection
+    // Make the element temporarily invisible to calculate its dimensions
+    element.style.visibility = 'hidden';
+    element.style.transform = 'none';
+    element.hidden = false;
+    const { offsetWidth: width, offsetHeight: height } = element;
+
+    const halfWidth = width / 2;
+    const centerX = clamp(rect.left + rect.width / 2, halfWidth, Math.max(halfWidth, window.innerWidth - halfWidth));
     const spaceAbove = rect.top;
-    const spaceBelow = viewportHeight - rect.bottom;
-    const showAbove = spaceAbove > spaceBelow && spaceAbove > iconHeight;
-    
-    // Set vertical position and transform
-    if (showAbove) {
-        icon.style.transform = 'translate(-50%, -100%)';
-    } else {
-        icon.style.transform = 'translate(-50%, 0)';
-        posY = rect.bottom;
-    }
-    
-    // Set final position
-    icon.style.left = `${centerX + scrollX}px`;
-    icon.style.top = `${posY + scrollY}px`;
-    
-    // Show icon after positioning
-    requestAnimationFrame(() => {
-        icon.style.visibility = 'visible';
-    });
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const showAbove = spaceAbove > spaceBelow && spaceAbove > height + gap;
+
+    // Coordinates are relative to the host, wherever the page layout puts it
+    const origin = host.getBoundingClientRect();
+    element.style.left = `${centerX - origin.left}px`;
+    element.style.top = `${(showAbove ? rect.top - gap : rect.bottom + gap) - origin.top}px`;
+    element.style.transform = showAbove ? 'translate(-50%, -100%)' : 'translate(-50%, 0)';
+    element.style.visibility = 'visible';
 };
 
 // Make popup draggable
@@ -139,258 +181,6 @@ const makeDraggable = (popup) => {
             e.stopPropagation();
             wasDragged = false;
         }
-    });
-};
-
-// Create translation popup
-const createTranslationPopup = () => {
-    const popup = document.createElement('div');
-    popup.id = 'fluent-translator-popup';
-    popup.innerHTML = `
-        <div class="fluent-translator-action-btn fluent-translator-close-btn" title="${chrome.i18n.getMessage("closeButton")}">
-            <svg width="16" height="16" viewBox="0 0 24 24">
-                <path fill="currentColor" d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/>
-            </svg>
-        </div>
-        <div class="fluent-translator-translator-content">
-            <div class="fluent-translator-translator-header">
-                <div class="fluent-translator-source-text"></div>
-                <div class="fluent-translator-translator-actions">
-                    <div class="fluent-translator-action-btn copy-source" title="${chrome.i18n.getMessage("copySourceButton")}">
-                        <svg class="fluent-translator-copy-icon" width="16" height="16" viewBox="0 0 24 24">
-                            <path fill="currentColor" d="M16 1H4C2.9 1 2 1.9 2 3V17H4V3H16V1ZM19 5H8C6.9 5 6 5.9 6 7V21C6 22.1 6.9 23 8 23H19C20.1 23 21 22.1 21 21V7C21 5.9 20.1 5 19 5ZM19 21H8V7H19V21Z"/>
-                        </svg>
-                        <svg class="fluent-translator-check-icon" width="16" height="16" viewBox="0 0 24 24" style="display: none;">
-                            <path fill="currentColor" d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z"/>
-                        </svg>
-                    </div>
-                    <div class="fluent-translator-action-btn listen-source" title="${chrome.i18n.getMessage("listenSourceButton")}">
-                        <svg class="fluent-translator-play-icon" width="16" height="16" viewBox="0 0 24 24">
-                            <path fill="currentColor" d="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z"/>
-                        </svg>
-                        <svg class="fluent-translator-stop-icon" width="16" height="16" viewBox="0 0 24 24" style="display: none;">
-                            <path fill="currentColor" d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M9,9H15V15H9"/>
-                        </svg>
-                    </div>
-                </div>
-            </div>
-            <div class="fluent-translator-translator-divider">
-                <span class="fluent-translator-source-lang" style="margin-right: 8px;"></span>
-                <span class="fluent-translator-arrow">
-                    <svg width="16" height="16" viewBox="0 0 24 24">
-                        <path fill="currentColor" d="M9.6,13.5h2.1v-2H9.6v2m6.3-2h-2.1v2h2.1v-2m-6.3-2h2.1v-2H9.6v2m6.3-2h-2.1v2h2.1v-2M12,3A9,9,0,0,0,3,12a9,9,0,0,0,9,9,9,9,0,0,0,9-9A9,9,0,0,0,12,3Z"/>
-                    </svg>
-                </span>
-                <span class="fluent-translator-target-lang" style="margin-left: 8px;"></span>
-            </div>
-            <div class="fluent-translator-translator-result">
-                <div class="fluent-translator-translated-text"></div>
-                <div class="fluent-translator-translator-actions">
-                    <div class="fluent-translator-action-btn copy-translation" title="${chrome.i18n.getMessage("copyTranslationButton")}">
-                        <svg class="fluent-translator-copy-icon" width="16" height="16" viewBox="0 0 24 24">
-                            <path fill="currentColor" d="M16 1H4C2.9 1 2 1.9 2 3V17H4V3H16V1ZM19 5H8C6.9 5 6 5.9 6 7V21C6 22.1 6.9 23 8 23H19C20.1 23 21 22.1 21 21V7C21 5.9 20.1 5 19 5ZM19 21H8V7H19V21Z"/>
-                        </svg>
-                        <svg class="fluent-translator-check-icon" width="16" height="16" viewBox="0 0 24 24" style="display: none;">
-                            <path fill="currentColor" d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z"/>
-                        </svg>
-                    </div>
-                    <div class="fluent-translator-action-btn listen-translation" title="${chrome.i18n.getMessage("listenTranslationButton")}">
-                        <svg class="fluent-translator-play-icon" width="16" height="16" viewBox="0 0 24 24">
-                            <path fill="currentColor" d="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z"/>
-                        </svg>
-                        <svg class="fluent-translator-stop-icon" width="16" height="16" viewBox="0 0 24 24" style="display: none;">
-                            <path fill="currentColor" d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M9,9H15V15H9"/>
-                        </svg>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
-    popup.style.display = 'none';
-    document.body.appendChild(popup);
-
-    // Make popup draggable
-    makeDraggable(popup);
-
-    // Text to speech functionality with language detection
-    const speak = (text, lang, button) => {
-        // Stop current speech and reset all buttons
-        window.speechSynthesis.cancel();
-        resetAllPlayButtons();
-
-        // Update icons
-        const playIcon = button.querySelector('.fluent-translator-play-icon');
-        const stopIcon = button.querySelector('.fluent-translator-stop-icon');
-        
-        // Start new speech
-        const utterance = new SpeechSynthesisUtterance(text);
-        
-        // Fix language code format
-        lang = lang.split('-')[0]; // "en-US" -> "en"
-        
-        // Check available voices
-        const voices = window.speechSynthesis.getVoices();
-        const availableVoice = voices.find(voice => 
-            voice.lang.toLowerCase().startsWith(lang.toLowerCase())
-        );
-
-        // Use voice for language if available
-        if (availableVoice) {
-            utterance.voice = availableVoice;
-            utterance.lang = availableVoice.lang;
-        } else {
-            utterance.lang = lang;
-        }
-
-        // Set speech rate and pitch
-        utterance.rate = 0.9; // A bit slower
-        utterance.pitch = 1.0; // Normal pitch
-
-        // Reset icons when speech ends
-        utterance.onend = () => {
-            resetPlayButton(button);
-        };
-
-        // Update icons and start speech
-        playIcon.style.display = 'none';
-        stopIcon.style.display = 'block';
-        button.setAttribute('title', button.getAttribute('title').replace('Listen', 'Stop'));
-        
-        window.speechSynthesis.speak(utterance);
-    };
-
-    // Copy text with animation
-    const copyText = async (text, button) => {
-        await navigator.clipboard.writeText(text);
-        
-        const copyIcon = button.querySelector('.fluent-translator-copy-icon');
-        const checkIcon = button.querySelector('.fluent-translator-check-icon');
-        
-        copyIcon.style.display = 'none';
-        checkIcon.style.display = 'block';
-        button.style.color = '#4CAF50';
-        
-        setTimeout(() => {
-            copyIcon.style.display = 'block';
-            checkIcon.style.display = 'none';
-            button.style.color = '';
-        }, 1500);
-    };
-
-    // Copy source text
-    popup.querySelector('.copy-source').addEventListener('click', (e) => {
-        const text = popup.querySelector('.fluent-translator-source-text').textContent;
-        copyText(text, e.currentTarget);
-    });
-
-    // Copy translation
-    popup.querySelector('.copy-translation').addEventListener('click', (e) => {
-        const text = popup.querySelector('.fluent-translator-translated-text').textContent;
-        copyText(text, e.currentTarget);
-    });
-
-    // Listen source text with detected language
-    popup.querySelector('.listen-source').addEventListener('click', (e) => {
-        const button = e.currentTarget;
-        const stopIcon = button.querySelector('.fluent-translator-stop-icon');
-        
-        // Stop speech if it's playing
-        if (stopIcon.style.display === 'block') {
-            window.speechSynthesis.cancel();
-            resetAllPlayButtons();
-            return;
-        }
-
-        const text = popup.querySelector('.fluent-translator-source-text').textContent;
-        const detectedLang = popup.getAttribute('data-source-lang') || 'en';
-        speak(text, detectedLang, button);
-    });
-
-    // Listen translation
-    popup.querySelector('.listen-translation').addEventListener('click', (e) => {
-        const button = e.currentTarget;
-        const stopIcon = button.querySelector('.fluent-translator-stop-icon');
-        
-        // Stop speech if it's playing
-        if (stopIcon.style.display === 'block') {
-            window.speechSynthesis.cancel();
-            resetAllPlayButtons();
-            return;
-        }
-
-        const text = popup.querySelector('.fluent-translator-translated-text').textContent;
-        const targetLang = chrome.i18n.getUILanguage();
-        speak(text, targetLang, button);
-    });
-
-    // Close button
-    popup.querySelector('.fluent-translator-close-btn').addEventListener('click', () => {
-        closePopup();
-    });
-
-    return popup;
-};
-
-// Show tooltip
-const showTooltip = (element, text) => {
-    element.textContent = text;
-    element.style.opacity = '1';
-    setTimeout(() => {
-        element.style.opacity = '0';
-    }, 2000);
-};
-
-// Position popup near the selected text
-const positionPopup = (popup, selection) => {
-    const range = selection.getRangeAt(0);
-    const rect = range.getBoundingClientRect();
-    const scrollX = window.scrollX || window.pageXOffset;
-    const scrollY = window.scrollY || window.pageYOffset;
-
-    // Make popup temporarily visible but hidden to calculate its dimensions
-    popup.style.visibility = 'hidden';
-    popup.style.display = 'block';
-    
-    // Get popup dimensions
-    const popupRect = popup.getBoundingClientRect();
-    const popupHeight = popupRect.height;
-    const popupWidth = popupRect.width;
-    
-    // Get viewport dimensions
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    
-    // Calculate initial center position
-    let centerX = rect.left + (rect.width / 2);
-    let posY = rect.top;
-    
-    // Adjust horizontal position if popup would overflow
-    if (centerX - (popupWidth / 2) < 0) {
-        centerX = popupWidth / 2;
-    } else if (centerX + (popupWidth / 2) > viewportWidth) {
-        centerX = viewportWidth - (popupWidth / 2);
-    }
-    
-    // Determine whether to show popup above or below selection
-    const spaceAbove = rect.top;
-    const spaceBelow = viewportHeight - rect.bottom;
-    const showAbove = spaceAbove > spaceBelow && spaceAbove > popupHeight;
-    
-    // Set vertical position
-    if (showAbove) {
-        popup.style.transform = 'translate(-50%, -100%) translateY(-10px)';
-    } else {
-        popup.style.transform = 'translate(-50%, 0) translateY(10px)';
-        posY = rect.bottom;
-    }
-    
-    // Set final position
-    popup.style.left = `${centerX + scrollX}px`;
-    popup.style.top = `${posY + scrollY}px`;
-    
-    // Show popup after positioning
-    requestAnimationFrame(() => {
-        popup.style.visibility = 'visible';
     });
 };
 
@@ -501,7 +291,16 @@ function getLanguageName(code) {
         'xh': 'Xhosa',
         'yi': 'Yiddish',
         'yo': 'Yoruba',
-        'zu': 'Zulu'
+        'zu': 'Zulu',
+        'fil': 'Filipino',
+        'he': 'Hebrew',
+        'jv': 'Javanese',
+        'nb': 'Norwegian',
+        'nn': 'Norwegian',
+        'or': 'Odia',
+        'tk': 'Turkmen',
+        'tt': 'Tatar',
+        'ug': 'Uyghur'
     };
 
     if (languages[code] && languages[code].length > 0) {
@@ -516,91 +315,250 @@ function getLanguageName(code) {
     }
 }
 
-// Translate text using Google Translate API
-async function translateText(text, targetLang) {
-    try {
-        const response = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + targetLang + '&dt=t&q=' + encodeURIComponent(text));
-        const data = await response.json();
-        
-        const translatedText = data[0].map(item => item[0]).join('');
-        const detectedLanguage = data[2];
-        
-        // Update language info in popup with full language names
-        var sourceLanguage = chrome.i18n.getMessage("lang" + getLanguageName(detectedLanguage));
-        var targetLanguage = chrome.i18n.getMessage("lang" + getLanguageName(targetLang));
-
-        if (sourceLanguage == null || sourceLanguage == undefined || sourceLanguage.length == 0) {
-            sourceLanguage = getLanguageName(detectedLanguage);
-        }
-
-        if (targetLanguage == null || targetLanguage == undefined || targetLanguage.length == 0) {
-            targetLanguage = getLanguageName(detectedLanguage);
-        }
-
-        document.querySelector('.fluent-translator-source-lang').textContent = sourceLanguage;
-        document.querySelector('.fluent-translator-target-lang').textContent = targetLanguage;
-        
-        return translatedText;
-    } catch (error) {
-        console.error('Translation error:', error);
-        return chrome.i18n.getMessage("translationFailed");
-    }
-}
-
-// Initialize popup and selection icon
-let popup = createTranslationPopup();
-let selectionIcon = createSelectionIcon();
-let lastSelectedText = '';
-let lastSelection = null;
-let isTranslating = false;
-
-// Set theme based on received message
-const setTheme = (theme) => {
-    document.documentElement.setAttribute('data-theme', theme);
+// Language name in the browser language if a translation exists, otherwise in English
+const getLocalizedLanguageName = (code) => {
+    const name = getLanguageName(code);
+    return getMessage('lang' + name.replace(/[^A-Za-z]/g, '')) || name;
 };
 
-// Listen for messages from popup
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+// ---- Reading the selection ----
+
+const getActiveElement = (doc) => {
+    let element = doc.activeElement;
+    while (element && element.shadowRoot && element.shadowRoot.activeElement) {
+        element = element.shadowRoot.activeElement;
+    }
+    return element;
+};
+
+const isTextField = (element) =>
+    element.tagName === 'TEXTAREA' || (element.tagName === 'INPUT' && TEXT_INPUT_TYPES.includes(element.type));
+
+// Browsers give no position for text selected inside a field, so follow the pointer within its box
+const getFieldRect = (field, point) => {
+    const box = field.getBoundingClientRect();
+    if (!point) return box;
+
+    const x = clamp(point.x, box.left, box.right);
+    if (field.tagName === 'INPUT') return new DOMRect(x, box.top, 0, box.height);
+
+    const y = clamp(point.y, box.top, box.bottom);
+    return new DOMRect(x, y - 10, 0, 20);
+};
+
+// Selected text of a document and its position in that document's viewport
+const getSelectionInfo = (doc, point) => {
+    const active = getActiveElement(doc);
+    if (active && active.tagName === 'INPUT' && active.type === 'password') return null;
+
+    if (active && isTextField(active) && active.selectionStart !== active.selectionEnd) {
+        const text = active.value.slice(active.selectionStart, active.selectionEnd).trim();
+        return text ? { text, rect: getFieldRect(active, point) } : null;
+    }
+
+    const selection = doc.getSelection();
+    const text = selection ? selection.toString().trim() : '';
+    if (!text || selection.rangeCount === 0) return null;
+
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    const hasPosition = rect.width > 0 || rect.height > 0;
+    return { text, rect: hasPosition || !point ? rect : new DOMRect(point.x, point.y, 0, 0) };
+};
+
+// Convert a position inside an iframe to a position in the page
+const toPagePosition = (info, frame) => {
+    if (!info || !frame) return info;
+    const offset = frame.getBoundingClientRect();
+    const { x, y, width, height } = info.rect;
+    return { text: info.text, rect: new DOMRect(x + offset.x, y + offset.y, width, height) };
+};
+
+// Current selection of the page or of one of its same-origin iframes
+const findSelection = () => {
+    const selection = getSelectionInfo(document);
+    if (selection) return selection;
+
+    for (const frame of document.getElementsByTagName('iframe')) {
+        // contentDocument is null for cross-origin iframes
+        const info = frame.contentDocument && getSelectionInfo(frame.contentDocument);
+        if (info) return toPagePosition(info, frame);
+    }
+    return null;
+};
+
+// ---- Selection translation ----
+
+const closePopup = () => {
+    popup.hidden = true;
+    selectionIcon.hidden = true;
+    speech.stop();
+};
+
+const showTranslation = async ({ text, rect }, targetLang) => {
+    if (isTranslating) return;
+    isTranslating = true;
+
+    speech.stop();
+    selectionIcon.hidden = true;
+    detectedLanguage = null;
+    sourceText.textContent = text;
+    translatedText.textContent = getMessage('translating');
+    sourceLangLabel.textContent = '';
+    targetLangLabel.textContent = getLocalizedLanguageName(targetLang);
+    showNear(popup, rect, 10);
+
     try {
-        if (request.action === "getSelectedText") {
-            let selectedText = '';
-            
-            // Check main page selection
-            const mainSelection = window.getSelection().toString().trim();
-            if (mainSelection) {
-                selectedText = mainSelection;
-            } else {
-                // Check iframes
-                const iframes = document.getElementsByTagName('iframe');
-                for (const iframe of iframes) {
-                    try {
-                        // Same origin check
-                        if (iframe.src.startsWith(window.location.origin) || iframe.src === '' || iframe.src === 'about:blank') {
-                            const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-                            const iframeSelection = iframeDoc.getSelection().toString().trim();
-                            if (iframeSelection) {
-                                selectedText = iframeSelection;
-                                break;
-                            }
-                        }
-                    } catch (e) {
-                        // Cross-origin iframe error
-                        console.log('Cross-origin iframe access denied');
-                    }
-                }
-            }
-            
-            sendResponse({text: selectedText});
-            return true;
-        } else if (request.action === "setTheme") {
-            // Theme handling
-            document.documentElement.setAttribute('data-theme', request.theme);
-        }
-        return true; // Will respond asynchronously
+        const result = await requestTranslation(text, 'auto', targetLang);
+        detectedLanguage = result.sourceLang;
+        sourceLangLabel.textContent = getLocalizedLanguageName(result.sourceLang);
+        translatedText.textContent = result.text;
     } catch (error) {
-        console.log('Content script error:', error);
-        //sendResponse({ error: error.message });
-        return true;
+        console.log('Translation error:', error);
+        translatedText.textContent = getMessage('translationFailed');
+    } finally {
+        isTranslating = false;
+    }
+};
+
+const copyText = async (text, button) => {
+    await navigator.clipboard.writeText(text);
+    button.classList.add('fluent-translator-copied');
+    setTimeout(() => button.classList.remove('fluent-translator-copied'), 1500);
+};
+
+makeDraggable(popup);
+
+popup.querySelector('.fluent-translator-close-btn').addEventListener('click', closePopup);
+popup.querySelector('.copy-source').addEventListener('click', (e) => copyText(sourceText.textContent, e.currentTarget));
+popup.querySelector('.copy-translation').addEventListener('click', (e) => copyText(translatedText.textContent, e.currentTarget));
+popup.querySelector('.listen-source').addEventListener('click', (e) => {
+    speech.toggle(e.currentTarget, sourceText.textContent, detectedLanguage || UI_LANGUAGE);
+});
+popup.querySelector('.listen-translation').addEventListener('click', (e) => {
+    speech.toggle(e.currentTarget, translatedText.textContent, UI_LANGUAGE);
+});
+
+selectionIcon.addEventListener('click', () => {
+    if (lastSelection) showTranslation(lastSelection, UI_LANGUAGE);
+});
+
+// Show the icon next to the text that was just selected
+const handleMouseUp = (event, frame) => {
+    if (event.target === host) return;
+    const point = { x: event.clientX, y: event.clientY };
+
+    // Clicking on selected text clears the selection only after mouseup, so read it in the next task
+    setTimeout(() => {
+        const doc = frame ? frame.contentDocument : document;
+        const selection = doc && toPagePosition(getSelectionInfo(doc, point), frame);
+        if (!selection) {
+            selectionIcon.hidden = true;
+        } else if (!isTranslating) {
+            lastSelection = selection;
+            showNear(selectionIcon, selection.rect, 0);
+        }
+    }, 0);
+};
+
+document.addEventListener('mouseup', (e) => handleMouseUp(e));
+
+// Close when clicking outside
+document.addEventListener('mousedown', (e) => {
+    if (e.target !== host) closePopup();
+}, true);
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !popup.hidden) closePopup();
+});
+
+// ---- Iframes ----
+
+const watchedFrames = new WeakSet();
+const watchedDocuments = new WeakSet();
+
+const watchFrameDocument = (frame) => {
+    const doc = frame.contentDocument;
+    if (!doc || watchedDocuments.has(doc)) return;
+    watchedDocuments.add(doc);
+    doc.addEventListener('mouseup', (e) => handleMouseUp(e, frame));
+};
+
+const watchIframes = () => {
+    for (const frame of document.getElementsByTagName('iframe')) {
+        if (watchedFrames.has(frame)) continue;
+        watchedFrames.add(frame);
+        frame.addEventListener('load', () => watchFrameDocument(frame)); // Each navigation creates a new document
+        watchFrameDocument(frame);
+    }
+};
+
+watchIframes();
+new MutationObserver((mutations) => {
+    if (mutations.some(mutation => mutation.addedNodes.length > 0)) watchIframes();
+}).observe(document.body, { childList: true, subtree: true });
+
+// ---- Page translation ----
+
+const translatePage = async (targetLang) => {
+    mountHost();
+    pageBar.hidden = false;
+    if (pageTranslator.isRunning) return;
+
+    const showProgress = (ratio) => {
+        pageStatus.textContent = `${getMessage('translating')} ${Math.round(ratio * 100)}%`;
+        pageRestoreButton.hidden = !pageTranslator.hasTranslations;
+    };
+    showProgress(0);
+
+    try {
+        const sourceLang = await pageTranslator.translate(targetLang, showProgress);
+        const languages = [sourceLang, targetLang].filter(Boolean).map(getLocalizedLanguageName);
+        pageStatus.textContent = languages.join(' → ');
+    } catch (error) {
+        if (error.name === 'AbortError') return; // The original page was restored
+        console.log('Page translation error:', error);
+        pageStatus.textContent = getMessage('translationFailed');
+    }
+    pageRestoreButton.hidden = !pageTranslator.hasTranslations;
+};
+
+pageRestoreButton.addEventListener('click', () => {
+    pageTranslator.restore();
+    pageBar.hidden = true;
+});
+pageBar.querySelector('.fluent-translator-page-close').addEventListener('click', () => {
+    pageBar.hidden = true;
+});
+
+// ---- Messages ----
+
+const setTheme = (theme) => {
+    host.dataset.theme = theme;
+};
+
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    switch (request.action) {
+        case 'getSelectedText': {
+            const selection = findSelection();
+            sendResponse({ text: selection ? selection.text : '' });
+            break;
+        }
+        case 'setTheme':
+            setTheme(request.theme);
+            sendResponse({});
+            break;
+        case 'translate': {
+            // Selections in cross-origin iframes cannot be located, so use the middle of the page
+            const selection = findSelection();
+            const rect = selection ? selection.rect : new DOMRect(window.innerWidth / 2, window.innerHeight / 3, 0, 0);
+            showTranslation({ text: request.text, rect }, request.targetLang);
+            sendResponse({});
+            break;
+        }
+        case 'translatePage':
+            translatePage(request.targetLang);
+            sendResponse({});
+            break;
     }
 });
 
@@ -611,299 +569,5 @@ chrome.runtime.sendMessage({ action: "getTheme" }, (response) => {
     }
 });
 
-// Close popup and cleanup
-const closePopup = () => {
-    popup.style.display = 'none';
-    window.speechSynthesis.cancel();
-    resetAllPlayButtons();
-    selectionIcon.style.display = 'none';
-};
-
-// Reset single play button
-const resetPlayButton = (button) => {
-    const playIcon = button.querySelector('.fluent-translator-play-icon');
-    const stopIcon = button.querySelector('.fluent-translator-stop-icon');
-    if (playIcon && stopIcon) {
-        playIcon.style.display = 'block';
-        stopIcon.style.display = 'none';
-        button.setAttribute('title', button.getAttribute('title').replace('Stop', 'Listen'));
-    }
-};
-
-// Reset all play buttons
-const resetAllPlayButtons = () => {
-    const buttons = popup.querySelectorAll('.listen-source, .listen-translation');
-    buttons.forEach(resetPlayButton);
-};
-
-// Handle text selection
-document.addEventListener('mouseup', async (e) => {
-    const selection = window.getSelection();
-    const selectedText = selection.toString().trim();
-
-    // Close popup when clicking outside
-    if (!popup.contains(e.target) && !selectionIcon.contains(e.target) && popup.style.display === 'block' && !e.defaultPrevented) {
-        closePopup();
-    }
-
-    // Show icon if text is selected and not inside popup
-    if (selectedText && !isTranslating && !popup.contains(e.target)) {
-        lastSelectedText = selectedText;
-        lastSelection = {
-            range: selection.getRangeAt(0).cloneRange(),
-            rect: selection.getRangeAt(0).getBoundingClientRect()
-        };
-        selectionIcon.style.display = 'block';
-        positionSelectionIcon(selectionIcon, selection);
-    } else if (!selectedText && !popup.contains(e.target)) {
-        selectionIcon.style.display = 'none';
-    }
-});
-
-// Listen for escape key to close popup
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && popup.style.display === 'block') {
-        closePopup();
-    }
-});
-
-// Hide selection icon when clicking outside
-document.addEventListener('mousedown', (e) => {
-    if (!selectionIcon.contains(e.target) && !popup.contains(e.target)) {
-        closePopup();
-    }
-});
-
-// Handle selection icon click
-selectionIcon.addEventListener('click', async () => {
-    if (!lastSelectedText || isTranslating || !lastSelection) return;
-    
-    try {
-        isTranslating = true;
-        // Hide icon
-        selectionIcon.style.display = 'none';
-        popup.style.display = 'none';
-
-        popup.querySelector('.fluent-translator-source-text').textContent = lastSelectedText;
-            
-        // Position popup based on last selection
-        const fakeSelection = {
-            getRangeAt: () => ({
-                getBoundingClientRect: () => lastSelection.rect
-            }),
-            rangeCount: 1
-        };
-        positionPopup(popup, fakeSelection);
-        
-        // Then perform translation
-        const translatedText = await translateText(lastSelectedText, chrome.i18n.getUILanguage());
-        popup.querySelector('.fluent-translator-translated-text').textContent = translatedText;
-    } catch (error) {
-        console.log('Translation error:', error);
-        closePopup();
-    } finally {
-        isTranslating = false;
-    }
-});
-
-// Listen for messages from background script
-chrome.runtime.onMessage.addListener(async (request, sender, sendResponse) => {
-    if (request.action === 'translate') {
-        try {
-            isTranslating = true;
-            selectionIcon.style.display = 'none';
-            
-            const selection = window.getSelection();
-            if (selection.rangeCount > 0) {
-                popup.querySelector('.fluent-translator-source-text').textContent = request.text;
-                
-                // Position popup
-                positionPopup(popup, selection);
-                
-                // Then perform translation
-                const translatedText = await translateText(request.text, request.targetLang);
-                popup.querySelector('.fluent-translator-translated-text').textContent = translatedText;
-            }
-        } catch (error) {
-            console.log('Translation error:', error);
-            popup.style.display = 'none';
-        } finally {
-            isTranslating = false;
-        }
-    }
-    return true;
-});
-
-// Message listener
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    if (request.action === "getSelectedText") {
-        let selectedText = '';
-        
-        // Check main page selection
-        const mainSelection = window.getSelection().toString().trim();
-        if (mainSelection) {
-            selectedText = mainSelection;
-        } else {
-            // Check iframes
-            const iframes = document.getElementsByTagName('iframe');
-            for (const iframe of iframes) {
-                try {
-                    // Same origin check
-                    if (iframe.src.startsWith(window.location.origin) || iframe.src === '' || iframe.src === 'about:blank') {
-                        const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-                        const iframeSelection = iframeDoc.getSelection().toString().trim();
-                        if (iframeSelection) {
-                            selectedText = iframeSelection;
-                            break;
-                        }
-                    }
-                } catch (e) {
-                    // Cross-origin iframe error
-                    console.log('Cross-origin iframe access denied');
-                }
-            }
-        }
-        
-        sendResponse({text: selectedText});
-        return true;
-    }
-});
-
-// New function to handle iframes
-const handleIframes = () => {
-    const iframes = document.getElementsByTagName('iframe');
-    
-    for (const iframe of iframes) {
-        try {
-            // Same origin check
-            if (iframe.src.startsWith(window.location.origin) || iframe.src === '' || iframe.src === 'about:blank') {
-                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-                
-                // Listen for selection event in iframe
-                iframeDoc.addEventListener('mouseup', (e) => {
-                    const selection = iframeDoc.getSelection();
-                    if (selection && selection.toString().trim().length > 0) {
-                        const icon = document.getElementById('fluent-translator-selection-icon');
-                        if (icon) {
-                            // Convert iframe's position to page position
-                            const iframeRect = iframe.getBoundingClientRect();
-                            const range = selection.getRangeAt(0);
-                            const rect = range.getBoundingClientRect();
-                            
-                            // Add iframe's offset
-                            const adjustedRect = new DOMRect(
-                                rect.x + iframeRect.x,
-                                rect.y + iframeRect.y,
-                                rect.width,
-                                rect.height
-                            );
-                            
-                            // Position selection icon
-                            positionSelectionIconForIframe(icon, adjustedRect);
-                            icon.style.display = 'block';
-                            
-                            // Click event listener
-                            icon.onclick = () => {
-                                const selectedText = selection.toString().trim();
-                                if (selectedText) {
-                                    const popup = document.getElementById('fluent-translator-popup');
-                                    if (popup) {
-                                        showTranslation(selectedText, popup, adjustedRect);
-                                    }
-                                }
-                            };
-                        }
-                    }
-                });
-            }
-        } catch (e) {
-            // Error handling for cross-origin iframes
-            console.log('Cross-origin iframe access denied');
-        }
-    }
-};
-
-// Special positioning function for iframe
-const positionSelectionIconForIframe = (icon, rect) => {
-    const scrollX = window.scrollX || window.pageXOffset;
-    const scrollY = window.scrollY || window.pageYOffset;
-    
-    icon.style.visibility = 'hidden';
-    icon.style.display = 'block';
-    
-    const iconRect = icon.getBoundingClientRect();
-    const iconHeight = iconRect.height;
-    const iconWidth = iconRect.width;
-    
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    
-    let centerX = rect.left + (rect.width / 2);
-    let posY = rect.top;
-    
-    if (centerX - (iconWidth / 2) < 0) {
-        centerX = iconWidth / 2;
-    } else if (centerX + (iconWidth / 2) > viewportWidth) {
-        centerX = viewportWidth - (iconWidth / 2);
-    }
-    
-    const spaceAbove = rect.top;
-    const spaceBelow = viewportHeight - rect.bottom;
-    const showAbove = spaceAbove > spaceBelow && spaceAbove > iconHeight;
-    
-    if (showAbove) {
-        icon.style.transform = 'translate(-50%, -100%)';
-    } else {
-        icon.style.transform = 'translate(-50%, 0)';
-        posY = rect.bottom;
-    }
-    
-    icon.style.left = `${centerX + scrollX}px`;
-    icon.style.top = `${posY + scrollY}px`;
-    
-    requestAnimationFrame(() => {
-        icon.style.visibility = 'visible';
-    });
-};
-
-// Check iframes when page loads and DOM changes
-document.addEventListener('DOMContentLoaded', handleIframes);
-const observer = new MutationObserver((mutations) => {
-    for (const mutation of mutations) {
-        if (mutation.addedNodes.length) {
-            handleIframes();
-        }
-    }
-});
-observer.observe(document.body, { childList: true, subtree: true });
-
-// Show translation for iframe selections
-const showTranslation = async (selectedText, popup, rect) => {
-    if (!selectedText || isTranslating) return;
-    
-    try {
-        isTranslating = true;
-        popup.style.display = 'none';
-
-        // Set source text
-        popup.querySelector('.fluent-translator-source-text').textContent = selectedText;
-            
-        // Position popup based on selection
-        const fakeSelection = {
-            getRangeAt: () => ({
-                getBoundingClientRect: () => rect
-            }),
-            rangeCount: 1
-        };
-        positionPopup(popup, fakeSelection);
-        
-        // Perform translation
-        const translatedText = await translateText(selectedText, chrome.i18n.getUILanguage());
-        popup.querySelector('.fluent-translator-translated-text').textContent = translatedText;
-    } catch (error) {
-        console.log('Translation error:', error);
-        closePopup();
-    } finally {
-        isTranslating = false;
-    }
-};
+// Speech would otherwise keep going after the page is left
+window.addEventListener('pagehide', () => speech.stop());

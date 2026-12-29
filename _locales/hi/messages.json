@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "चयन का अनुवाद करें",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "इस पृष्ठ का अनुवाद करें",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "मूल दिखाएँ",
+    "description": "Button that restores the original page"
   }
 }

@@ -74,5 +74,13 @@
   "contextMenuTranslate": {
     "message": "Käännä valinta",
     "description": "Context menu translation option"
+  },
+  "contextMenuTranslatePage": {
+    "message": "Käännä tämä sivu",
+    "description": "Context menu page translation option"
+  },
+  "showOriginal": {
+    "message": "Näytä alkuperäinen",
+    "description": "Button that restores the original page"
   }
 }
